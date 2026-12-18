@@ -360,9 +360,9 @@ const dustG=new THREE.BufferGeometry(),dp=new Float32Array(90*3);for(let i=0;i<9
 dustG.setAttribute('position',new THREE.BufferAttribute(dp,3));const dust=new THREE.Points(dustG,new THREE.PointsMaterial({color:0xfff0c8,size:.08,transparent:true,opacity:.6,depthWrite:false}));scene.add(dust);
 
 const labelsEl=$('#labels'),labs=[];
-function addLabel(html,cls,pos,fn,col,dy,py){const e=document.createElement('div');e.className='chip '+(cls||'');e.style.setProperty('--c',col||'#e8a33d');e.innerHTML=html;if(fn)e.onclick=fn;labelsEl.appendChild(e);labs.push({e,pos,dy:dy||0,py:py||0})}
+function addLabel(html,cls,pos,fn,col,dy,py){const e=document.createElement('div');e.className='chip '+(cls||'');e.style.setProperty('--c',col||'#e8a33d');e.innerHTML=html;if(fn)e.onclick=fn;labelsEl.appendChild(e);const l={e,pos,dy:dy||0,py:py||0};labs.push(l);return l}
 ROOMS.forEach(r=>{if(r.a)addLabel('<i></i>'+esc(r.n),'room',new THREE.Vector3(r.x+r.w/2,.1,r.z+r.d-.55),null,r.a)});
-O.agents.forEach(a=>addLabel('<i></i>'+esc(a.name)+'<small>'+ST[a.status].l+'</small>','',actors[a.id].g.position,()=>openPanel({t:'agent',id:a.id}),a.color,3.3,-6));
+O.agents.forEach(a=>actors[a.id].lab=addLabel('<i></i>'+esc(a.name)+'<small>'+ST[a.status].l+'</small>','',actors[a.id].g.position,()=>openPick({t:'agent',id:a.id}),a.color,3.3,-6));
 addLabel('+ Add agent','holo',new THREE.Vector3(23.5,3.6,14),()=>openPanel({t:'expand'}),'#22d3ee');
 
 /* ---------- actor routes ---------- */
@@ -372,7 +372,10 @@ function loop(seat,pts,last,wait,hold){const r=[seat];pts.forEach(p=>r.push({x:p
 {const s=actors.career,st={x:2,z:11.7,sit:1,face:Math.PI,wait:12};
  s.route=loop(st,[[2,13.2],[4.2,13.2],[4.2,9.2],[24.2,9.2],[24.2,7],[24.2,2.4]],[23.2,1.6,Math.PI],7,1);s.t=4}
 // idle agents rest on the lounge sofa
-O.agents.filter(a=>a.status==='idle'&&actors[a.id]).forEach((a,k)=>{const A=actors[a.id],sx=20.9-Math.floor(k/3)*.8,sz=4.1+(k%3)*1.15;A.route=[{x:sx,z:sz,sit:1,face:Math.PI/2,wait:Infinity}];A.g.position.set(sx,0,sz);A.rot=Math.PI/2;A.t=Infinity;A.state='wait'});
+const SOFA_TAG=new THREE.Vector3(20.9,0,5.2);
+O.agents.filter(a=>a.status==='idle'&&actors[a.id]).forEach((a,k)=>{const A=actors[a.id],sx=20.9-Math.floor(k/3)*.8,sz=4.1+(k%3)*1.15;A.route=[{x:sx,z:sz,sit:1,face:Math.PI/2,wait:Infinity}];A.g.position.set(sx,0,sz);A.rot=Math.PI/2;A.t=Infinity;A.state='wait';
+ /* sofa sitters are too close for their own tags: stack the tags in one tidy column above the sofa */
+ if(A.lab){A.lab.pos=SOFA_TAG;A.lab.dy=3;A.lab.py=-k*30}});
 
 /* ---------- camera & controls ---------- */
 const cam=new THREE.OrthographicCamera(-1,1,1,-1,.1,320);
@@ -398,7 +401,9 @@ const pts=new Map();let pinch0=0,zoom0=1;const span=()=>{const[a,b]=[...pts.valu
 canvas.addEventListener('pointerdown',e=>{pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===2){pinch0=span();zoom0=zoomT;drag=null;moved=true}});
 canvas.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===2&&pinch0)zoomT=Math.max(.55,Math.min(2.8,zoom0*span()/pinch0))});
 ['pointerup','pointercancel'].forEach(k=>canvas.addEventListener(k,e=>{pts.delete(e.pointerId);if(pts.size<2)pinch0=0}));
-canvas.addEventListener('pointerup',e=>{canvas.classList.remove('drag');if(drag&&!moved){const p=pick(e);if(p){const pk=p.userData.pk;if(pk.t==='agent'&&document.documentElement.classList.contains('embed'))parent.postMessage({vo:'agent',id:pk.id},'*');else openPanel(pk)}}drag=null});
+canvas.addEventListener('pointerup',e=>{canvas.classList.remove('drag');if(drag&&!moved){const p=pick(e);if(p)openPick(p.userData.pk)}drag=null});
+/* inside the dashboard, agents open in the dashboard's own panel (which has messaging) */
+function openPick(pk){if(pk.t==='agent'&&document.documentElement.classList.contains('embed'))parent.postMessage({vo:'agent',id:pk.id},'*');else openPanel(pk)}
 canvas.addEventListener('wheel',e=>{e.preventDefault();zoomT=Math.max(.55,Math.min(2.8,zoomT*Math.exp(-e.deltaY*.0012)))},{passive:false});
 addEventListener('keydown',e=>{if(/INPUT/.test(document.activeElement.tagName))return;if(e.key==='q'||e.key==='Q')yawT+=Math.PI/2;if(e.key==='e'||e.key==='E')yawT-=Math.PI/2;if(e.key==='+'||e.key==='=')zoomT=Math.min(2.8,zoomT*1.2);if(e.key==='-')zoomT=Math.max(.55,zoomT/1.2);if(e.key==='Escape')closePanel()});
 $('#bL').onclick=()=>yawT+=Math.PI/2;$('#bR').onclick=()=>yawT-=Math.PI/2;$('#bZi').onclick=()=>zoomT=Math.min(2.8,zoomT*1.25);$('#bZo').onclick=()=>zoomT=Math.max(.55,zoomT/1.25);
