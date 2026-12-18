@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Virtual Office</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{font:14px/1.4 Inter,system-ui,sans-serif;background:#0d0f14;overflow:hidden;color:#16181d}
+/* shared heading: the same bar in both views */
+#top{position:absolute;left:0;right:0;top:0;height:56px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 18px;background:rgba(255,255,255,.84);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid rgba(0,0,0,.08);z-index:7}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px;white-space:nowrap}
+.logo{width:20px;height:20px;border-radius:7px;background:#16181d;position:relative}
+.logo:after{content:"";position:absolute;inset:6px;border-radius:50%;background:#fff}
+#tm{color:#4a4f5a;font-size:13px;white-space:nowrap}
+#mood{font-size:12px;color:#7a4a1a;background:#fff1de;padding:4px 10px;border-radius:999px;white-space:nowrap}
+/* the two views share the space under the heading */
+.view{position:absolute;top:56px;left:0;right:0;bottom:0;transition:opacity .6s ease,transform .7s cubic-bezier(.2,.7,.2,1),filter .6s ease}
+.view iframe{width:100%;height:100%;border:0;display:block}
+.view.off{opacity:0;pointer-events:none}
+#ws.off{transform:scale(.92);filter:blur(6px)}
+#of.off{transform:scale(1.08);filter:blur(6px)}
+/* time-of-day sky, painted over both views */
+/* agent workflow panel */
+#ap{position:absolute;top:68px;right:12px;bottom:96px;width:360px;max-width:calc(100% - 24px);background:#fff;border-radius:18px;box-shadow:0 18px 50px rgba(0,0,0,.25),0 0 0 1px rgba(0,0,0,.06);padding:18px;display:flex;flex-direction:column;gap:12px;overflow-y:auto;z-index:6;transform:translateX(120%);transition:transform .45s cubic-bezier(.2,.9,.25,1)}
+#ap.open{transform:none}
+#ap h2{font-size:18px;margin:0;font-weight:600}
+#ap p{margin:2px 0 0;color:#6b7080;font-size:13px}
+.ph{display:flex;align-items:center;gap:12px}
+.av{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:600;font-size:14px;flex:none}
+.x{margin-left:auto;border:0;background:transparent;font-size:22px;line-height:1;cursor:pointer;color:#6b7080;align-self:flex-start}
+.st{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#4a4f5a;align-self:flex-start;background:#f2f4f7;padding:3px 10px;border-radius:999px}
+.st i{width:7px;height:7px;border-radius:50%;display:inline-block}
+.lbl{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#8a90a0;margin-top:6px}
+ol.flow{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+ol.flow li{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:10px;color:#8a90a0;background:#f6f7f9;transition:background .4s,color .4s}
+ol.flow li:before{content:"";width:10px;height:10px;border-radius:50%;border:2px solid #c3c8d3;flex:none}
+ol.flow li.done{color:#4a4f5a}
+ol.flow li.done:before{background:#3dbb7f;border-color:#3dbb7f}
+ol.flow li.now{color:#16181d;background:#eef2ff;font-weight:500}
+ol.flow li.now:before{border-color:#3b5bff;background:#3b5bff;box-shadow:0 0 0 0 rgba(59,91,255,.5);animation:pulse 1.6s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 8px rgba(59,91,255,0)}100%{box-shadow:0 0 0 0 rgba(59,91,255,0)}}
+#ap ul{margin:0;padding:0 0 0 18px;color:#4a4f5a}
+#ap li{margin:3px 0}
+#ap form{display:flex;gap:8px}
+#ap input{flex:1;height:40px;border-radius:10px;border:1px solid #dde1ea;padding:0 12px;font:14px Inter,sans-serif}
+#ap button.send{height:40px;padding:0 14px;border-radius:10px;border:0;background:#16181d;color:#fff;cursor:pointer;font:500 14px Inter,sans-serif}
+#apr{color:#4a4f5a;font-size:13px;min-height:18px}
+.dock{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:6px;border-radius:999px;background:rgba(255,255,255,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 10px 30px rgba(0,0,0,.25),0 0 0 1px rgba(0,0,0,.06);z-index:5;flex-wrap:wrap;justify-content:center;max-width:calc(100% - 24px)}
+.seg{display:flex;background:#eceef2;border-radius:999px;padding:3px}
+.seg button{font:500 14px Inter,sans-serif;border:0;cursor:pointer;border-radius:999px;height:38px;padding:0 16px;background:transparent;color:#4a4f5a;display:flex;align-items:center;gap:7px}
+.seg button[aria-pressed=true]{background:#16181d;color:#fff;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.seg button:hover{color:#16181d}
+.seg button[aria-pressed=true]:hover{color:#fff}
+button:focus-visible{outline:2px solid #3b5bff;outline-offset:2px}
+.live{display:flex;align-items:center;gap:6px;padding:0 10px 0 6px;font-size:13px;color:#4a4f5a;white-space:nowrap;width:270px}
+#live{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:700px){.live,#mood{display:none}}
+.dot{width:8px;height:8px;border-radius:50%;background:#22b8c7;box-shadow:0 0 0 0 rgba(34,184,199,.6);animation:p 2s infinite}
+@keyframes p{70%{box-shadow:0 0 0 8px rgba(34,184,199,0)}100%{box-shadow:0 0 0 0 rgba(34,184,199,0)}}
+.toast{position:absolute;left:50%;top:70px;transform:translate(-50%,-10px);opacity:0;background:#16181d;color:#fff;padding:9px 16px;border-radius:999px;font-size:13px;z-index:8;transition:.35s;pointer-events:none;white-space:nowrap}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+svg{flex:none}
+.note{font-size:13px;color:#6b7080;background:#f6f7f9;border-radius:10px;padding:10px 12px}
+#fresh{font-size:12px;color:#8a90a0;margin-left:8px}
+@media(prefers-reduced-motion:reduce){.view,.toast,#sky,#ap{transition:none}.dot,ol.flow li.now:before{animation:none}}
+</style>
+</head>
+<body>
+<header id="top">
+  <div class="brand"><span class="logo"></span>Virtual Office</div>
+  <div><span id="tm"></span><span id="fresh"></span></div>
+  <div id="mood"></div>
+</header>
+<div class="view" id="ws"><iframe src="workspace.html?embed=1" title="Workspace view"></iframe></div>
+<div class="view off" id="of"><iframe id="ofr" src="office.html?embed=1" title="Office view (isometric)"></iframe></div>
+<aside id="ap" aria-label="Agent workflow"></aside>
+<div class="toast" id="toast"></div>
+<div class="dock" role="toolbar" aria-label="View">
+  <div class="live"><span class="dot" aria-hidden="true"></span><span id="live">Office → Instinct: daily brief email</span></div>
+  <div class="seg">
+    <button id="bw" aria-pressed="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="2" width="5" height="5" rx="1.5"/><rect x="9" y="2" width="5" height="5" rx="1.5"/><rect x="2" y="9" width="5" height="5" rx="1.5"/><rect x="9" y="9" width="5" height="5" rx="1.5"/></svg>Workspace</button>
+    <button id="bo" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 6.5 8 2l6 4.5V14H2z"/><path d="M6 14V9.5h4V14"/></svg>Office view</button>
+  </div>
+</div>
+<script src="gate.js"></script>
+<script type="text/office">
+{
+const $=i=>document.getElementById(i);
+const A={};OFFICE.agents.forEach(a=>A[a.id]=a);
+const WF=OFFICE.workflow||{};
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+
+/* toast + view switch */
+function toast(t){const e=$("toast");e.textContent=t;e.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("show"),1800)}
+function go(m){const o=m==="of";
+ $("ws").classList.toggle("off",o);$("of").classList.toggle("off",!o);
+ $("bw").setAttribute("aria-pressed",!o);$("bo").setAttribute("aria-pressed",o);
+ history.replaceState(null,"","#"+m);
+ toast(o?"Entering the office":"Back to your workspace")}
+$("bw").onclick=()=>go("ws");$("bo").onclick=()=>go("of");
+if(location.hash==="#of")go("of");
+
+/* time-of-day sky: colour and strength follow the real local time */
+const BASE=[244,240,234]; // the light background the tint is mixed into
+const SKY=[ // hour, tint rgb, tint strength, glow rgb, glow strength
+ [0,[30,44,96],.55,[255,140,80],0],
+ [5.5,[40,60,120],.50,[255,150,90],.05],
+ [6.5,[255,140,80],.30,[255,170,90],.35],
+ [8,[255,210,160],.12,[255,220,160],.15],
+ [10,[255,255,255],0,[255,240,200],0],
+ [16,[255,255,255],0,[255,230,180],0],
+ [17.5,[255,130,70],.30,[255,120,60],.40],
+ [19.5,[110,70,150],.45,[255,110,70],.20],
+ [21,[30,44,96],.55,[255,140,80],0],
+ [24,[30,44,96],.55,[255,140,80],0]];
+function skyAt(h){for(let i=0;i<SKY.length-1;i++){const a=SKY[i],b=SKY[i+1];
+ if(h>=a[0]&&h<=b[0]){const t=(h-a[0])/(b[0]-a[0]),L=(x,y)=>x+(y-x)*t;
+  return{tint:a[1].map((v,k)=>Math.round(L(v,b[1][k]))),ta:L(a[2],b[2]),glow:a[3].map((v,k)=>Math.round(L(v,b[3][k]))),ga:L(a[4],b[4])}}}}
+function moodOf(h){return h<5?"Night":h<8?"Sunrise":h<11?"Morning":h<16?"Daytime":h<18.5?"Sunset":h<21?"Dusk":"Night"}
+function skyCSS(s){const m=BASE.map((v,k)=>Math.round(v*(1-s.ta)+s.tint[k]*s.ta));
+ return `radial-gradient(120% 70% at 30% 105%, rgba(${s.glow},${s.ga}), transparent 65%), linear-gradient(rgb(${m}), rgb(${m}))`}
+function paintSky(){const d=new Date(),h=d.getHours()+d.getMinutes()/60,s=skyAt(h),css=skyCSS(s);
+ // only the backgrounds change: the boxes and agents in each view stay as they are
+ [$("ws"),$("of")].forEach(v=>{const w=v.querySelector("iframe");if(w&&w.contentWindow)w.contentWindow.postMessage({vo:'sky',css},'*')});
+ $("mood").textContent=moodOf(h);
+ $("tm").textContent=d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+' · '+d.toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'})}
+paintSky();setInterval(paintSky,30000);
+[$("ws"),$("of")].forEach(v=>v.querySelector("iframe").addEventListener("load",paintSky));
+
+/* agent workflow panel, shared by both views */
+let cur=null;
+function tasksFor(id){return id==='cos'?OFFICE.tasks:OFFICE.tasks.filter(t=>t.agent===id)}
+function flowHTML(){const a=A[cur],w=WF[cur]||{steps:[]},i=w.at;
+ if(!w.steps.length)return '<li>Nothing logged yet</li>';
+ return w.steps.map((s,k)=>`<li class="${k<i?'done':(k===i&&a.status==='working'?'now':'')}">${esc(s)}</li>`).join('')}
+function renderAgent(){const a=A[cur],col=a.color,tk=tasksFor(cur),dl=OFFICE.deliverables.filter(d=>d.by===cur);
+ const label={working:'Working',idle:'Idle',meeting:'In meeting',offline:'Not built yet'}[a.status]||a.status,w=WF[cur]||{};
+ if(a.status==='offline'){$("ap").innerHTML=`<div class="ph"><span class="av" style="background:#b8bdc8">${esc(a.short)}</span><div><h2>${esc(a.name)}</h2><p>${esc(a.room)}</p></div><button class="x" id="apx" aria-label="Close">&times;</button></div>
+ <span class="st"><i style="background:#b8bdc8"></i>${label}</span>
+ <div class="lbl">Planned role</div><div>${esc(a.role)}</div>
+ <div class="lbl">Open tasks in its area</div><ul>${tk.length?tk.map(t=>`<li>${esc(t.t)} <span style="color:#8a90a0">· ${esc(t.due)}</span></li>`).join(''):'<li>None</li>'}</ul>
+ <div class="note">Until this agent is built, the Chief of Staff handles its area. Ask in Claude to build it.</div>`;return}
+ $("ap").innerHTML=`<div class="ph"><span class="av" style="background:${col}">${esc(a.short)}</span><div><h2>${esc(a.name)}</h2><p>${esc(a.room)}</p></div><button class="x" id="apx" aria-label="Close">&times;</button></div>
+ <span class="st"><i style="background:${col}"></i>${label}</span>
+ <div class="lbl">${a.status==='working'?'Doing now':'Status'}</div><div>${esc(a.activity)}</div>
+ <div class="lbl">${a.status==='working'?'Current job':'Last job'}${w.title?': '+esc(w.title):''}${w.since?' <span style="text-transform:none;letter-spacing:0">· '+esc(w.since)+'</span>':''}</div><ol class="flow" id="flow">${flowHTML()}</ol>
+ <div class="lbl">Tasks</div><ul>${tk.length?tk.map(t=>`<li>${esc(t.t)} <span style="color:#8a90a0">· ${esc(t.due)}</span></li>`).join(''):'<li>Nothing assigned right now</li>'}</ul>
+ <div class="lbl">Deliverables</div><ul>${dl.length?dl.map(d=>`<li>${esc(d.title)}</li>`).join(''):'<li>No deliverables yet</li>'}</ul>
+ <div class="lbl">Recent work</div><ul>${a.recent.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>
+ <div class="note">Messaging agents from the dashboard isn't connected yet. For now, ask in Claude.</div>`}
+function openAgent(id){if(!A[id])return;cur=id;renderAgent();$("ap").classList.add("open")}
+function closeAgent(){cur=null;$("ap").classList.remove("open")}
+$("ap").addEventListener("click",e=>{if(e.target.closest("#apx"))closeAgent()});
+/* agent clicks inside either view arrive here */
+addEventListener("message",e=>{if(e.data&&e.data.vo==='agent')openAgent(e.data.id)});
+addEventListener("keydown",e=>{if(e.key==='Escape')closeAgent()});
+
+/* live line in the dock */
+const feed=((OFFICE.feed)||[]).slice(0,6);let i=0;
+setInterval(()=>{if(!feed.length)return;const f=feed[i++%feed.length];const a=A[f.who];$("live").textContent=f.time+" · "+(a?a.short:"Office")+": "+f.text},5000);
+const gen=new Date(OFFICE.generated);$("fresh").textContent="· data "+gen.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+$("fresh").title="Office data last rebuilt "+gen.toLocaleString();
+/* reload when the office data file changes (only works when served over http) */
+setInterval(()=>{fetch('data.json',{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=/"generated": "([^"]+)"/.exec(t);if(m&&m[1]!==OFFICE.generated&&!cur)location.reload()}).catch(()=>{})},30000);
+}
+</script>
+</body>
+</html>
