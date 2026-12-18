@@ -52,7 +52,8 @@ body.card #world{filter:blur(5px);opacity:.55}
 .seat p{margin:0;font-size:11.5px;color:var(--faint)}
 /* agents */
 .ag{position:absolute;width:200px;text-align:center;cursor:pointer;outline:none;z-index:3}
-.ag.packed .nm,.ag.packed .ac{display:none}
+.ag.packed{width:110px;margin-left:45px}.ag.packed .orb{width:40px;height:40px}.ag.packed .orb b{font-size:12px}
+.ag.packed .nm{font-size:11.5px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ag.packed .ac{display:none}
 .orb{position:relative;width:60px;height:60px;border-radius:50%;margin:0 auto;display:grid;place-items:center;background:radial-gradient(circle at 34% 28%,var(--orb1),var(--orb2) 72%);box-shadow:0 0 0 1px var(--line),0 12px 26px -10px rgba(30,40,60,.38),inset 0 -6px 12px rgba(0,0,0,.05);transition:transform .25s}
 .ag:hover .orb,.ag:focus-visible .orb{transform:scale(1.07)}
 .orb b{position:relative;font-weight:600;font-size:15px;letter-spacing:-.01em}
@@ -194,6 +195,8 @@ var Z=[
 var PL={cos:[190,112],career:[840,112],liaison:[1085,112],ops:[170,322],research:[560,112],scout:[840,322]};
 // idle agents rest in the Lounge (spread out if there are several)
 var IDL=O.agents.filter(function(a){return a.status==='idle'&&PL[a.id];});var GAP=Math.min(110,170/Math.max(1,IDL.length-1)),PACK=IDL.length>2;IDL.forEach(function(a,i){PL[a.id]=[840-(IDL.length-1)*GAP/2+i*GAP,520];});
+// three or more: a grid of small, named seats (2 per row; 3 per row past 4) so none overlap
+if(PACK){var COLS=IDL.length<=4?2:3,ROWH=(170-40)/Math.ceil(IDL.length/COLS);IDL.forEach(function(a,i){PL[a.id]=[720+(i%COLS+.5)*240/COLS,522+Math.floor(i/COLS)*ROWH];});}
 var world=$('world'),html='',delay=0;
 function fmtDue(d){return d==='—'?'No date':d;}
 Z.forEach(function(z,i){var a=z.agent&&A[z.agent],cls='zone'+(z.kind||a&&!z.away?'':'')+(z.kind&&z.kind!=='lounge'?' click':'')+(a&&a.status==='working'&&!z.away?' alive':'')+(z.kind==='meeting'&&MEET?' meet alive':'')+(z.kind==='add'?' add':'');
@@ -202,7 +205,7 @@ Z.forEach(function(z,i){var a=z.agent&&A[z.agent],cls='zone'+(z.kind||a&&!z.away
  if(z.kind==='add')inner='<div class="addin"><div class="pl">'+ic('plus',16)+'</div><span>Add room</span></div>';
  if(z.kind==='board')inner+='<div class="inlist">'+O.tasks.slice(0,4).map(function(t){return '<div class="row"><span class="cb"></span><span class="t">'+esc(t.t)+'</span><span class="d">'+(t.due==='—'?'':t.due)+'</span></div>';}).join('')+'</div>';
  if(z.kind==='lib')inner+='<div class="inlist" style="right:150px">'+O.deliverables.slice(0,4).map(function(d){return '<div class="row"><span style="color:var(--muted)">'+ic('doc',13)+'</span><span class="t">'+esc(d.title)+'</span></div>';}).join('')+'</div><svg style="position:absolute;right:20px;bottom:18px" width="110" height="92" viewBox="0 0 110 92" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".5">'+[0,1,2,3,4,5,6].map(function(k){return '<rect x="'+(4+k*14)+'" y="'+(10+(k*7%9))+'" width="10" height="'+(70-(k*7%9))+'" rx="2.5"/>';}).join('')+'<path d="M0 82H110"/></svg>';
- if(z.kind==='lounge')inner+='<svg style="position:absolute;'+(IDL.length?'right:14px;top:10px" width="80" height="44"':'left:30px;top:50px" width="180" height="100"')+' viewBox="0 0 180 100" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".42"><rect x="6" y="40" width="96" height="34" rx="12"/><rect x="14" y="30" width="80" height="16" rx="8"/><rect x="118" y="52" width="40" height="22" rx="8"/><circle cx="160" cy="22" r="14"/><path d="M160 36v18M150 54h20"/><path d="M122 30c3-6-3-8 0-14M132 30c3-6-3-8 0-14" class="steam"/></svg><div style="position:absolute;left:18px;bottom:14px;font-size:11px;color:var(--faint)">'+(IDL.length?'':'Quiet right now')+'</div>';
+ if(z.kind==='lounge'&&!PACK)inner+='<svg style="position:absolute;'+(IDL.length?'right:14px;top:10px" width="80" height="44"':'left:30px;top:50px" width="180" height="100"')+' viewBox="0 0 180 100" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".42"><rect x="6" y="40" width="96" height="34" rx="12"/><rect x="14" y="30" width="80" height="16" rx="8"/><rect x="118" y="52" width="40" height="22" rx="8"/><circle cx="160" cy="22" r="14"/><path d="M160 36v18M150 54h20"/><path d="M122 30c3-6-3-8 0-14M132 30c3-6-3-8 0-14" class="steam"/></svg><div style="position:absolute;left:18px;bottom:14px;font-size:11px;color:var(--faint)">'+(IDL.length?'':'Quiet right now')+'</div>';
  if(z.kind==='feed')inner+='<div class="inlist" id="feedl"></div>';
  if(z.kind==='meeting')inner+=MEET?'<div class="mt"><i class="live"></i>'+esc(MEET.title)+'</div>':'<div style="position:absolute;left:18px;bottom:14px;font-size:11px;color:var(--faint)">No meeting right now</div>';
  html+='<div class="zone '+cls.replace('zone','').trim()+'" id="z-'+z.id+'" data-z="'+z.id+'" style="left:'+z.x+'px;top:'+z.y+'px;width:'+z.w+'px;height:'+z.h+'px;animation-delay:'+(i*60)+'ms">'+inner+'</div>';});
