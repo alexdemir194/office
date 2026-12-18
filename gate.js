@@ -20,7 +20,7 @@
   if (/embed/.test(location.search) && parent !== window) {
     var wait = setInterval(function () {
       var p; try { p = parent.__office; } catch (e) { clearInterval(wait); return; }
-      if (p) { clearInterval(wait); p.then(run); }
+      if (p) { clearInterval(wait); p.then(run, function () {}); }
     }, 50);
     return;
   }
@@ -74,5 +74,12 @@
     }
     return saved().catch(ask);
   });
-  window.__office.then(run);
+  window.__office.then(run, function () {
+    var d = document.createElement('div');
+    d.style.cssText = 'position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:#f4f0ea;font:15px system-ui,-apple-system,sans-serif;color:#1d2230;text-align:center;padding:24px';
+    d.innerHTML = '<div><div style="font-weight:600;font-size:18px;margin-bottom:6px">Can\u2019t reach the office</div>' +
+      '<div style="color:#6b7080;font-size:14px;margin-bottom:16px">Check your connection and try again.</div>' +
+      '<button onclick="location.reload()" style="padding:11px 18px;border:0;border-radius:10px;background:#1d2230;color:#fff;font:inherit;font-weight:600">Try again</button></div>';
+    document.body.appendChild(d);
+  });
 })();

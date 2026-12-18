@@ -84,6 +84,7 @@ ol.flow li.now:before{border-color:#3b5bff;background:#3b5bff;box-shadow:0 0 0 0
 @keyframes pulse{70%{box-shadow:0 0 0 8px rgba(59,91,255,0)}100%{box-shadow:0 0 0 0 rgba(59,91,255,0)}}
 #ap ul{margin:0;padding:0 0 0 18px;color:#4a4f5a}
 #ap li{margin:3px 0}
+#ap a.doc{color:#3b5bff;text-decoration:none}
 #ap form{display:flex;gap:8px}
 #ap input{flex:1;height:40px;border-radius:10px;border:1px solid #dde1ea;padding:0 12px;font:14px Inter,sans-serif}
 #ap button.send{height:40px;padding:0 14px;border-radius:10px;border:0;background:#16181d;color:#fff;cursor:pointer;font:500 14px Inter,sans-serif}
@@ -193,10 +194,10 @@ function renderAgent(){const a=A[cur],col=a.color,tk=tasksFor(cur),dl=OFFICE.del
  <div class="lbl">${a.status==='working'?'Doing now':'Status'}</div><div>${esc(a.activity)}</div>
  <div class="lbl">${a.status==='working'?'Current job':'Last job'}${w.title?': '+esc(w.title):''}${w.since?' <span style="text-transform:none;letter-spacing:0">· '+esc(w.since)+'</span>':''}</div><ol class="flow" id="flow">${flowHTML()}</ol>
  <div class="lbl">Tasks</div><ul>${tk.length?tk.map(t=>`<li>${esc(t.t)} <span style="color:#8a90a0">· ${esc(t.due)}</span></li>`).join(''):'<li>Nothing assigned right now</li>'}</ul>
- <div class="lbl">Deliverables</div><ul>${dl.length?dl.map(d=>`<li>${esc(d.title)}</li>`).join(''):'<li>No deliverables yet</li>'}</ul>
+ <div class="lbl">Deliverables</div><ul>${dl.length?dl.map(d=>`<li><a href="#" class="doc" data-path="${esc(d.path)}">${esc(d.title)}</a></li>`).join(''):'<li>No deliverables yet</li>'}</ul>
  <div class="lbl">Recent work</div><ul>${a.recent.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>
  ${msgHTML()}`;startThread()}
-function openAgent(id){if(!A[id])return;cur=id;renderAgent();$("ap").classList.add("open")}
+function openAgent(id){if(!A[id])return;back=null;cur=id;renderAgent();$("ap").classList.add("open")}
 function closeAgent(){cur=null;clearInterval(tTimer);$("ap").classList.remove("open")}
 
 /* messages to agents. Works on the online dashboard only: OFFICE.inbox (private GitHub repo + token)
@@ -227,7 +228,15 @@ $("ap").addEventListener("submit",async e=>{if(e.target.id!=="mf")return;e.preve
   stick=true;$("mi").value="";$("apr").textContent="Sent. The office checks every 5 minutes.";toast("Message sent");loadThread()}
  catch(err){$("apr").textContent="Not sent: "+err.message}
  finally{$("mi").disabled=false;$("mi").focus()}});
-$("ap").addEventListener("click",e=>{if(e.target.closest("#apx"))closeAgent()});
+$("ap").addEventListener("click",e=>{if(e.target.closest("#apx"))return closeAgent();
+ const d=e.target.closest(".doc");if(d){e.preventDefault();openDoc(d.dataset.path)}
+ if(e.target.closest("#apb")&&back)openAgent(back)});
+/* reading view for a deliverable (brief, research, career file), in the same side panel */
+let back=null;
+function openDoc(path){const d=OFFICE.deliverables.find(x=>x.path===path);if(!d)return;back=cur;clearInterval(tTimer);cur=null;
+ const by=A[d.by];$("ap").innerHTML=`<div class="ph"><div><h2>${esc(d.title)}</h2><p>${esc(by?by.name:'Office')} · ${esc(d.date)}</p></div><button class="x" id="apx" aria-label="Close">&times;</button></div>
+ ${back?`<button class="more" id="apb" style="margin:0">&larr; Back to ${esc(A[back].name)}</button>`:''}
+ <div class="bf">${d.text?mdBrief(d.text):'<p>(Not available)</p>'}</div>`;$("ap").classList.add("open");$("ap").scrollTop=0}
 /* agent clicks inside either view arrive here */
 addEventListener("message",e=>{if(e.data&&e.data.vo==='agent')openAgent(e.data.id)});
 addEventListener("keydown",e=>{if(e.key==='Escape')closeAgent()});
@@ -242,12 +251,20 @@ function renderMobile(){const mb=$("mb");
  const tk=[...OFFICE.tasks].sort((a,b)=>(a.dueISO||'9999')<(b.dueISO||'9999')?-1:1);
  const B=OFFICE.brief;
  const label={working:'Working',idle:'Idle',meeting:'In meeting',offline:'Not built yet'};
+ // Today card: the TODAY section of the latest brief (only if the brief is from today)
+ const sec=(name)=>{if(!B)return[];const m=new RegExp('^#{2,}\\s*'+name+'\\s*$','im').exec(B.text);if(!m)return[];
+  const rest=B.text.slice(m.index+m[0].length),end=rest.search(/^#{1,}\s/m);return (end<0?rest:rest.slice(0,end)).split('\n').filter(l=>/^\s*[-*] /.test(l)).map(l=>l.replace(/^\s*[-*] /,''))};
+ const todayList=B&&B.date===today?sec('TODAY'):[],focus=B&&B.date===today?sec('ONE THING'):[];
+ const bold=x=>esc(x).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
  mb.innerHTML=
+ (todayList.length||focus.length?`<section><h3>Today <small>${d.toLocaleDateString([],{weekday:'long',month:'short',day:'numeric'})}</small></h3><ul class="tl">${todayList.map(x=>`<li>${bold(x)}</li>`).join('')}</ul>${focus.length?`<div class="note" style="margin-top:8px"><b>One thing:</b> ${bold(focus[0])}</div>`:''}</section>`:'')+
  `<section><h3>Agents <small>tap to open or message</small></h3>${OFFICE.agents.map(a=>`<button class="ar" data-id="${a.id}"><span class="mav" style="background:${a.status==='offline'?'#b8bdc8':a.color}">${esc(a.short)}</span><span><b>${esc(a.name)}</b><small>${esc(a.status==='offline'?'Not built yet: Chief of Staff covers it':a.activity)}</small></span><i class="${a.status}" title="${label[a.status]||''}"></i></button>`).join('')}</section>`+
  (B?`<section><h3>${esc(B.title)}</h3><div class="bf clip" id="bf">${mdBrief(B.text)}</div><button class="more" id="bfm">Read the whole brief</button></section>`:'')+
  `<section><h3>Tasks <small>${tk.length} open</small></h3><ul class="tl">${tk.map((t,i)=>`<li class="${t.dueISO&&t.dueISO<today?'late':t.dueISO&&t.dueISO<=soon?'soon':''}"${i>7?' hidden':''}><span>${esc(t.t)}</span><small>${t.dueISO&&t.dueISO<today?'Overdue · ':''}${esc(t.due==='—'?'No date':'Due '+t.due)}${t.owner?' · '+esc(t.owner):''}</small></li>`).join('')}</ul>${tk.length>8?'<button class="more" id="tkm">Show all '+tk.length+'</button>':''}</section>`+
+ `<section><h3>Library <small>briefs, research, career</small></h3><ul class="tl">${OFFICE.deliverables.slice(0,10).map(x=>`<li><a href="#" class="doc" data-path="${esc(x.path)}" style="color:inherit;text-decoration:none"><span>${esc(x.title)}</span><small>${esc((A[x.by]||{}).name||'Office')} · ${esc(x.date)}</small></a></li>`).join('')}</ul></section>`+
  `<section><h3>Recent activity</h3><ul class="fd">${(OFFICE.feed||[]).slice(0,8).map(f=>`<li>${esc(f.text)}<small>${esc(f.time)} · ${esc((A[f.who]||{}).name||'Office')}</small></li>`).join('')}</ul></section>`;
  mb.onclick=e=>{const b=e.target.closest('.ar');if(b)return openAgent(b.dataset.id);
+  const dc=e.target.closest('.doc');if(dc){e.preventDefault();back=null;return openDoc(dc.dataset.path)}
   if(e.target.id==='bfm'){$("bf").classList.toggle('clip');e.target.textContent=$("bf").classList.contains('clip')?'Read the whole brief':'Show less';return}
   if(e.target.id==='tkm'){mb.querySelectorAll('.tl li[hidden]').forEach(l=>l.hidden=false);e.target.remove();return}
   const li=e.target.closest('.tl li');if(li)li.classList.toggle('open')}}
