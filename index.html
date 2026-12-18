@@ -142,7 +142,6 @@ svg{flex:none}
   <div id="mood"></div>
 </header>
 <div class="view" id="ws"><iframe src="workspace.html?embed=1" title="Workspace view"></iframe><div id="mb"></div></div>
-<div class="view off" id="of"><iframe id="ofr" src="office.html?embed=1" title="Office view (isometric)"></iframe></div>
 <aside id="ap" aria-label="Agent workflow"></aside>
 <div class="toast" id="toast"></div>
 <div class="dock" role="toolbar" aria-label="View">
@@ -150,7 +149,6 @@ svg{flex:none}
   <div class="seg">
     <button id="bw" aria-pressed="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="2" width="5" height="5" rx="1.5"/><rect x="9" y="2" width="5" height="5" rx="1.5"/><rect x="2" y="9" width="5" height="5" rx="1.5"/><rect x="9" y="9" width="5" height="5" rx="1.5"/></svg>Workspace</button>
     <button id="bg" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="3.5" r="1.8"/><circle cx="3.5" cy="12" r="1.8"/><circle cx="12.5" cy="12" r="1.8"/><path d="M8 5.3v3M8 8.3 3.5 10.2M8 8.3l4.5 1.9"/></svg>Organization</button>
-    <button id="bo" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 6.5 8 2l6 4.5V14H2z"/><path d="M6 14V9.5h4V14"/></svg>Office view</button>
   </div>
 </div>
 <script src="gate.js"></script>
@@ -163,13 +161,8 @@ const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
 
 /* toast + view switch */
 function toast(t){const e=$("toast");e.textContent=t;e.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("show"),1800)}
-function go(m){const o=m==="of";
- $("ws").classList.toggle("off",o);$("of").classList.toggle("off",!o);
- $("bw").setAttribute("aria-pressed",!o);$("bo").setAttribute("aria-pressed",o);
- history.replaceState(null,"","#"+m);
- toast(o?"Entering the office":"Back to your workspace")}
-$("bw").onclick=()=>go("ws");$("bo").onclick=()=>go("of");
-if(location.hash==="#of")go("of");
+/* the isometric office view (office.html) is off for now; the file stays, to bring back later */
+$("bw").onclick=()=>closeAgent();
 
 /* time-of-day sky: colour and strength follow the real local time */
 const BASE=[244,240,234]; // the light background the tint is mixed into
@@ -192,11 +185,11 @@ function skyCSS(s){const m=BASE.map((v,k)=>Math.round(v*(1-s.ta)+s.tint[k]*s.ta)
  return `radial-gradient(120% 70% at 30% 105%, rgba(${s.glow},${s.ga}), transparent 65%), linear-gradient(rgb(${m}), rgb(${m}))`}
 function paintSky(){const d=new Date(),h=d.getHours()+d.getMinutes()/60,s=skyAt(h),css=skyCSS(s);
  // only the backgrounds change: the boxes and agents in each view stay as they are
- [$("ws"),$("of")].forEach(v=>{const w=v.querySelector("iframe");if(w&&w.contentWindow)w.contentWindow.postMessage({vo:'sky',css},'*')});
+ [$("ws")].forEach(v=>{const w=v.querySelector("iframe");if(w&&w.contentWindow)w.contentWindow.postMessage({vo:'sky',css},'*')});
  $("mood").textContent=moodOf(h);
  $("tm").textContent=d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+' · '+d.toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'})}
 paintSky();setInterval(paintSky,30000);
-[$("ws"),$("of")].forEach(v=>v.querySelector("iframe").addEventListener("load",paintSky));
+[$("ws")].forEach(v=>v.querySelector("iframe").addEventListener("load",paintSky));
 
 /* agent workflow panel, shared by both views */
 let cur=null;
