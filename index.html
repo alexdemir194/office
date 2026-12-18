@@ -93,6 +93,8 @@ ol.flow li.now:before{border-color:#3b5bff;background:#3b5bff;box-shadow:0 0 0 0
 .msg{padding:9px 12px;border-radius:12px;font-size:13.5px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;max-width:88%}
 .msg.me{justify-self:end;background:#16181d;color:#fff;border-bottom-right-radius:4px}
 .msg.them{justify-self:start;background:#f1f3f7;color:#16181d;border-bottom-left-radius:4px}
+.msg.live{animation:livepulse 1.6s ease-in-out infinite}
+@keyframes livepulse{50%{opacity:.72}}
 .msg.wait{justify-self:start;color:#8a90a0;font-style:italic;padding:2px 4px}
 .dock{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:6px;border-radius:999px;background:rgba(255,255,255,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 10px 30px rgba(0,0,0,.25),0 0 0 1px rgba(0,0,0,.06);z-index:5;flex-wrap:wrap;justify-content:center;max-width:calc(100% - 24px)}
 .seg{display:flex;background:#eceef2;border-radius:999px;padding:3px}
@@ -198,11 +200,12 @@ function renderAgent(){const a=A[cur],col=a.color,tk=tasksFor(cur),dl=OFFICE.del
  <div class="lbl">Recent work</div><ul>${a.recent.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>
  ${msgHTML()}`;startThread()}
 function openAgent(id){if(!A[id])return;back=null;cur=id;renderAgent();$("ap").classList.add("open")}
-function closeAgent(){cur=null;clearInterval(tTimer);$("ap").classList.remove("open")}
+function closeAgent(){cur=null;clearTimeout(tTimer);$("ap").classList.remove("open")}
 
 /* messages to agents. Works on the online dashboard only: OFFICE.inbox (private GitHub repo + token)
    arrives inside the encrypted data. Each message is an issue "[agent] ..."; this PC answers it
-   (scripts/inbox.py, every minute) with comments marked MARK, then closes it. */
+   (scripts/inbox.py watch, within seconds) with one comment marked MARK that it edits as the answer
+   is written, then closes the issue. */
 const IB=OFFICE.inbox,MARK='<!-- office -->';let tTimer=null,stick=false;
 function gh(path,opt={}){return fetch('https://api.github.com/repos/'+IB.repo+path,{...opt,cache:'no-store',
  headers:{Authorization:'Bearer '+IB.token,Accept:'application/vnd.github+json'}}).then(r=>{if(!r.ok)throw new Error('GitHub '+r.status);return r.json()})}
@@ -210,22 +213,30 @@ function msgHTML(){const a=A[cur];
  if(!IB)return '<div class="lbl">Messages</div><div class="note">Messaging works on the online dashboard: alexdemir.com/office/</div>';
  return `<div class="lbl">Messages</div><div id="thr"><div class="msg wait">Loading…</div></div>
  <form id="mf"><input id="mi" autocomplete="off" placeholder="Message ${esc(a.name)}…" aria-label="Message ${esc(a.name)}"><button class="send">Send</button></form><div id="apr"></div>`}
-async function loadThread(){const id=cur;if(!IB||!id)return;
+const done={};  /* comments of answered messages: they don't change, so fetch them once */
+async function loadThread(){const id=cur;if(!IB||!id)return false;let busy=false;
  try{const all=await gh('/issues?state=all&per_page=40&sort=created&direction=desc');
   const mine=all.filter(i=>!i.pull_request&&i.title.startsWith('['+id+']')).slice(0,6).reverse();
-  const t=await Promise.all(mine.map(async i=>({i,c:i.comments?await gh('/issues/'+i.number+'/comments?per_page=50'):[]})));
-  if(cur!==id||!$("thr"))return;
+  const t=await Promise.all(mine.map(async i=>{const k=i.number+':'+i.updated_at;
+   const c=done[k]||(i.comments?await gh('/issues/'+i.number+'/comments?per_page=50'):[]);
+   if(i.state==='closed')done[k]=c;return {i,c}}));
+  if(cur!==id||!$("thr"))return false;
   $("thr").innerHTML=t.length?t.map(({i,c})=>{const o=c.filter(x=>x.body.startsWith(MARK)).map(x=>x.body.slice(MARK.length));
-   const reply=i.state==='closed'&&o.length?`<div class="msg them">${esc(o[o.length-1])}</div>`
-    :`<div class="msg wait">${o.length?'Working on it…':'Waiting for the office to pick it up (within a minute, while the PC is on)'}</div>`;
+   const last=o.length?o[o.length-1]:'';let reply;
+   if(i.state==='closed'&&last)reply=`<div class="msg them">${esc(last)}</div>`;
+   else{busy=true;reply=last?`<div class="msg them live">${esc(last)}</div>`
+    :`<div class="msg wait">Sent. Picking it up…</div>`}
    return `<div class="msg me">${esc(i.body||i.title)}</div>`+reply}).join(''):'<div class="msg wait">No messages yet. Ask anything.</div>';
-  if(stick){$("ap").scrollTop=$("ap").scrollHeight;stick=false}
- }catch(e){if($("thr"))$("thr").innerHTML=`<div class="msg wait">Couldn't load messages (${esc(e.message)})</div>`}}
-function startThread(){clearInterval(tTimer);if(!IB)return;loadThread();tTimer=setInterval(loadThread,20000)}
+  if(stick||busy)$("ap").scrollTop=$("ap").scrollHeight;stick=false;
+ }catch(e){if($("thr"))$("thr").innerHTML=`<div class="msg wait">Couldn't load messages (${esc(e.message)})</div>`}
+ return busy}
+/* refresh every 2.5 s while an answer is being written, every 20 s otherwise */
+function startThread(){clearTimeout(tTimer);if(!IB)return;const id=cur;
+ (async function tick(){const busy=await loadThread();if(cur===id)tTimer=setTimeout(tick,busy?2500:20000)})()}
 $("ap").addEventListener("submit",async e=>{if(e.target.id!=="mf")return;e.preventDefault();
  const t=$("mi").value.trim();if(!t||!cur)return;$("mi").disabled=true;$("apr").textContent="Sending…";
  try{await gh('/issues',{method:'POST',body:JSON.stringify({title:'['+cur+'] '+t.replace(/\s+/g,' ').slice(0,70),body:t})});
-  stick=true;$("mi").value="";$("apr").textContent="Sent. The office checks every minute.";toast("Message sent");loadThread()}
+  stick=true;$("mi").value="";$("apr").textContent="";toast("Message sent");startThread()}
  catch(err){$("apr").textContent="Not sent: "+err.message}
  finally{$("mi").disabled=false;$("mi").focus()}});
 $("ap").addEventListener("click",e=>{if(e.target.closest("#apx"))return closeAgent();
@@ -233,7 +244,7 @@ $("ap").addEventListener("click",e=>{if(e.target.closest("#apx"))return closeAge
  if(e.target.closest("#apb")&&back)openAgent(back)});
 /* reading view for a deliverable (brief, research, career file), in the same side panel */
 let back=null;
-function openDoc(path){const d=OFFICE.deliverables.find(x=>x.path===path);if(!d)return;back=cur;clearInterval(tTimer);cur=null;
+function openDoc(path){const d=OFFICE.deliverables.find(x=>x.path===path);if(!d)return;back=cur;clearTimeout(tTimer);cur=null;
  const by=A[d.by];$("ap").innerHTML=`<div class="ph"><div><h2>${esc(d.title)}</h2><p>${esc(by?by.name:'Office')} · ${esc(d.date)}</p></div><button class="x" id="apx" aria-label="Close">&times;</button></div>
  ${back?`<button class="more" id="apb" style="margin:0">&larr; Back to ${esc(A[back].name)}</button>`:''}
  <div class="bf">${d.text?mdBrief(d.text):'<p>(Not available)</p>'}</div>`;$("ap").classList.add("open");$("ap").scrollTop=0}
