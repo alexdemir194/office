@@ -187,12 +187,12 @@ var Z=[
  {id:'ops',l:'Operations',x:40,y:280,w:260,h:190,agent:'ops'},
  {id:'conf',l:'Conference Room',x:320,y:280,w:380,h:190,kind:'meeting'},
  {id:'sco',l:'Scout Room',x:720,y:280,w:240,h:190,agent:'scout'},
- {id:'add',l:'Add room',x:980,y:280,w:210,h:190,kind:'add'},
+ {id:'fin',l:'Finance Office',x:980,y:280,w:210,h:190,agent:'finance'},
  {id:'lib',l:'Archive / Knowledge Library',x:40,y:490,w:360,h:170,kind:'lib'},
  {id:'board',l:'Task board',x:420,y:490,w:280,h:170,kind:'board'},
  {id:'lounge',l:'Lounge',x:720,y:490,w:240,h:170,kind:'lounge'},
  {id:'feed',l:'Activity',x:980,y:490,w:210,h:170,kind:'feed'}];
-var PL={cos:[190,112],career:[840,112],liaison:[1085,112],ops:[170,322],research:[560,112],scout:[840,322]};
+var PL={cos:[190,112],career:[840,112],liaison:[1085,112],ops:[170,322],research:[560,112],scout:[840,322],finance:[1085,322]};
 // idle agents rest in the Lounge (spread out if there are several)
 var IDL=O.agents.filter(function(a){return a.status==='idle'&&PL[a.id];});var GAP=Math.min(110,170/Math.max(1,IDL.length-1)),PACK=IDL.length>2;IDL.forEach(function(a,i){PL[a.id]=[840-(IDL.length-1)*GAP/2+i*GAP,520];});
 // three or more: a grid of small, named seats (2 per row; 3 per row past 4) so none overlap
@@ -281,7 +281,7 @@ world.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){va
 
 /* ---------- palette ---------- */
 var pal=$('pal'),pin=$('pin'),pr=$('pr'),items=[],sel=0;
-var RM={'Chief of Staff Office':'cos','Research Lab':'res','Career Desk':'car','Operations':'ops','Scout Room':'sco','Instinct Liaison Office':'lia','Conference Room':'conf','Lounge':'lounge','Archive / Knowledge Library':'lib','Expansion space':'add'};
+var RM={'Chief of Staff Office':'cos','Research Lab':'res','Career Desk':'car','Operations':'ops','Scout Room':'sco','Finance Office':'fin','Instinct Liaison Office':'lia','Conference Room':'conf','Lounge':'lounge','Archive / Knowledge Library':'lib','Expansion space':'add'};
 var ALL=[];O.agents.forEach(function(a){ALL.push({g:'Agents',l:a.name,s:SL[a.status],i:'user',a:'agent:'+a.id});});
 O.rooms.forEach(function(r){ALL.push({g:'Rooms',l:r,s:'Go to room',i:'room',a:'room:'+RM[r]});});
 O.tasks.forEach(function(t){ALL.push({g:'Tasks',l:t.t,s:'Due '+t.due,i:'check',a:'tasks'});});

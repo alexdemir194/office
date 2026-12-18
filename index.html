@@ -277,26 +277,27 @@ addEventListener("keydown",e=>{if(e.key==='Escape')closeAgent()});
 
 /* organization: objectives, the office's work, decisions for Alex, usage */
 const OBJ=OFFICE.objectives||[],WK=OFFICE.work||[],DQ=OFFICE.decisions||[],US=OFFICE.usage||{};
-const ST_LABEL={ready:'queued',running:'working',review:'to check',proposed:'proposed','needs-alex':'needs you',blocked:'blocked',done:'done',dropped:'dropped'};
+const ST_LABEL={ready:'queued',running:'working',review:'to check',proposed:'proposed',waiting:'waiting for info','needs-alex':'needs you',blocked:'blocked',done:'done',dropped:'dropped'};
 const pct=x=>x==null?'—':Math.round(x*100)+'%';
 const meter=x=>`<div class="meter"><i class="${x>=.8?'max':x>=.5?'hi':''}" style="width:${Math.min(100,Math.round((x||0)*100))}%"></i></div>`;
 function firstStep(t){const l=(t||'').split('\n').find(x=>/^\s*(\d+\.|[-*])\s/.test(x));return l?l.replace(/^\s*(\d+\.|[-*])\s*/,'').replace(/\*\*/g,''):''}
 function decisionsHTML(){if(!DQ.length)return '<div class="note">Nothing needs you right now.</div>';
- return DQ.map(d=>`<div class="dq"><b>${esc(d.id)}</b> · due ${esc(d.due)} · ${esc(d.objective)}<div class="q">${esc(d.question)}</div>
+ return DQ.map(d=>d.kind==='question'?`<div class="dq"><div class="q">${esc(d.question)}</div><div class="r">${esc(d.why)}</div>
+ ${IB?`<form class="dqf" data-id="${esc(d.id)}"><input list="o${esc(d.id)}" placeholder="Answer, or “don’t know yet”" aria-label="Answer"><datalist id="o${esc(d.id)}">${d.options.map(o=>`<option>${esc(o)}</option>`).join('')}</datalist><button>Answer</button></form>`:''}</div>`:`<div class="dq"><b>${esc(d.id)}</b> · due ${esc(d.due)} · ${esc(d.objective)}<div class="q">${esc(d.question)}</div>
  ${d.recommendation?`<div class="r"><b>Recommended:</b> ${esc(d.recommendation)}</div>`:''}
  ${d.answer?`<div class="r"><b>Your answer:</b> ${esc(d.answer)} (the office is acting on it)</div>`:
  (IB?`<form class="dqf" data-id="${esc(d.id)}"><input placeholder="Your answer…" aria-label="Answer ${esc(d.id)}"><button>Answer</button></form>`:'<div class="r">Answer on the online dashboard or by text to Instinct.</div>')}</div>`).join('')}
 function objectivesHTML(){return OBJ.map(o=>{const nx=firstStep(o.next),wt=(o.waiting||'').replace(/^-\s*/,'');
  return `<div class="oc" data-path="${esc(o.path)}"><b>${esc(o.title)}<span class="chip ${esc(o.status)}">${esc(o.status)}</span></b>
  <small>${esc((A[o.owner]||{}).name||'Office')}${nx?' · next: '+esc(nx):''}</small>${wt&&!/^nothing/i.test(wt)?`<small style="color:#a86a00">Waiting on you: ${esc(wt.split('\n')[0])}</small>`:''}</div>`}).join('')}
-function workHTML(){const order=['running','needs-alex','review','ready','proposed','blocked','done'];
+function workHTML(){const order=['running','needs-alex','review','ready','waiting','proposed','blocked','done'];
  const w=[...WK].filter(x=>x.status!=='dropped').sort((a,b)=>order.indexOf(a.status)-order.indexOf(b.status)).slice(0,14);
  if(!w.length)return '<div class="note">No office work queued.</div>';
  return w.map(x=>`<div class="oc" data-path="${esc(x.path)}"><b style="font-weight:500;font-size:13.5px">${esc(x.title)}<span class="chip ${esc(x.status)}">${esc(ST_LABEL[x.status]||x.status)}</span></b>
  <small>${esc((A[x.owner]||{}).name||'Office')} · ${esc(x.kind)}${x.objective&&x.objective!=='none'?' · '+esc(x.objective):''}${x.result?' — '+esc(x.result):''}</small></div>`).join('')}
 function usageHTML(){const c=US.lastCycle;return `<div style="font-size:13px;color:#4a4f5a">5-hour window ${pct(US.five)}${meter(US.five)}This week ${pct(US.week)}${meter(US.week)}
  ${US.runsToday||0} office runs today · ${US.runsWeek||0} this week (${US.minutesWeek||0} min)${c?`<br>Last cycle: ${esc(c.mode)}, ${esc(String(c.at).replace('T',' ').slice(0,16))}, ${c.worked} item(s)`:''}</div>`}
-function orgHTML(){return `<div class="og"><h4>Decisions for you</h4>${decisionsHTML()}<h4>Objectives</h4>${objectivesHTML()}<h4>Office work</h4>${workHTML()}<h4>Usage</h4>${usageHTML()}</div>`}
+function orgHTML(){return `<div class="og"><h4>For you</h4>${decisionsHTML()}<h4>Objectives</h4>${objectivesHTML()}<h4>Office work</h4>${workHTML()}<h4>Usage</h4>${usageHTML()}</div>`}
 function openOrg(){cur=null;back=null;clearTimeout(tTimer);$("ap").classList.add("wide");
  $("ap").innerHTML=`<div class="ph"><div><h2>Organization</h2><p>What the office is pursuing, doing, and needs from you</p></div><button class="x" id="apx" aria-label="Close">&times;</button></div>${orgHTML()}`;
  $("ap").classList.add("open");$("ap").scrollTop=0;$("bg").setAttribute("aria-pressed",true)}
@@ -324,7 +325,7 @@ function renderMobile(){const mb=$("mb");
  const bold=x=>esc(x).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
  mb.innerHTML=
  (todayList.length||focus.length?`<section><h3>Today <small>${d.toLocaleDateString([],{weekday:'long',month:'short',day:'numeric'})}</small></h3><ul class="tl">${todayList.map(x=>`<li>${bold(x)}</li>`).join('')}</ul>${focus.length?`<div class="note" style="margin-top:8px"><b>One thing:</b> ${bold(focus[0])}</div>`:''}</section>`:'')+
- `<section><h3>Decisions for you <small>${DQ.filter(d=>!d.answer).length} open</small></h3><div class="og">${decisionsHTML()}</div></section>`+
+ `<section><h3>For you <small>${DQ.filter(d=>!d.answer).length} open</small></h3><div class="og">${decisionsHTML()}</div></section>`+
  `<section><h3>Agents <small>tap to open or message</small></h3>${OFFICE.agents.map(a=>`<button class="ar" data-id="${a.id}"><span class="mav" style="background:${a.status==='offline'?'#b8bdc8':a.color}">${esc(a.short)}</span><span><b>${esc(a.name)}</b><small>${esc(a.status==='offline'?'Not built yet: Chief of Staff covers it':a.activity)}</small></span><i class="${a.status}" title="${label[a.status]||''}"></i></button>`).join('')}</section>`+
  `<section><h3>Objectives</h3><div class="og">${objectivesHTML()}</div></section><section><h3>Office work</h3><div class="og">${workHTML()}</div></section>`+
  (B?`<section><h3>${esc(B.title)}</h3><div class="bf clip" id="bf">${mdBrief(B.text)}</div><button class="more" id="bfm">Read the whole brief</button></section>`:'')+
