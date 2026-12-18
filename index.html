@@ -202,7 +202,7 @@ function closeAgent(){cur=null;clearInterval(tTimer);$("ap").classList.remove("o
 
 /* messages to agents. Works on the online dashboard only: OFFICE.inbox (private GitHub repo + token)
    arrives inside the encrypted data. Each message is an issue "[agent] ..."; this PC answers it
-   (scripts/inbox.py, every 5 min) with comments marked MARK, then closes it. */
+   (scripts/inbox.py, every minute) with comments marked MARK, then closes it. */
 const IB=OFFICE.inbox,MARK='<!-- office -->';let tTimer=null,stick=false;
 function gh(path,opt={}){return fetch('https://api.github.com/repos/'+IB.repo+path,{...opt,cache:'no-store',
  headers:{Authorization:'Bearer '+IB.token,Accept:'application/vnd.github+json'}}).then(r=>{if(!r.ok)throw new Error('GitHub '+r.status);return r.json()})}
@@ -217,7 +217,7 @@ async function loadThread(){const id=cur;if(!IB||!id)return;
   if(cur!==id||!$("thr"))return;
   $("thr").innerHTML=t.length?t.map(({i,c})=>{const o=c.filter(x=>x.body.startsWith(MARK)).map(x=>x.body.slice(MARK.length));
    const reply=i.state==='closed'&&o.length?`<div class="msg them">${esc(o[o.length-1])}</div>`
-    :`<div class="msg wait">${o.length?'Working on it…':'Waiting for the office to pick it up (every 5 min, while the PC is on)'}</div>`;
+    :`<div class="msg wait">${o.length?'Working on it…':'Waiting for the office to pick it up (within a minute, while the PC is on)'}</div>`;
    return `<div class="msg me">${esc(i.body||i.title)}</div>`+reply}).join(''):'<div class="msg wait">No messages yet. Ask anything.</div>';
   if(stick){$("ap").scrollTop=$("ap").scrollHeight;stick=false}
  }catch(e){if($("thr"))$("thr").innerHTML=`<div class="msg wait">Couldn't load messages (${esc(e.message)})</div>`}}
@@ -225,7 +225,7 @@ function startThread(){clearInterval(tTimer);if(!IB)return;loadThread();tTimer=s
 $("ap").addEventListener("submit",async e=>{if(e.target.id!=="mf")return;e.preventDefault();
  const t=$("mi").value.trim();if(!t||!cur)return;$("mi").disabled=true;$("apr").textContent="Sending…";
  try{await gh('/issues',{method:'POST',body:JSON.stringify({title:'['+cur+'] '+t.replace(/\s+/g,' ').slice(0,70),body:t})});
-  stick=true;$("mi").value="";$("apr").textContent="Sent. The office checks every 5 minutes.";toast("Message sent");loadThread()}
+  stick=true;$("mi").value="";$("apr").textContent="Sent. The office checks every minute.";toast("Message sent");loadThread()}
  catch(err){$("apr").textContent="Not sent: "+err.message}
  finally{$("mi").disabled=false;$("mi").focus()}});
 $("ap").addEventListener("click",e=>{if(e.target.closest("#apx"))return closeAgent();
