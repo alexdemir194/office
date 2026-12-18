@@ -17,6 +17,7 @@ canvas.drag{cursor:grabbing}canvas.hov{cursor:pointer}
 .chip{position:absolute;left:0;top:0;white-space:nowrap;font-weight:800;font-size:12px;padding:3px 9px 3px 7px;border-radius:99px;background:rgba(255,252,246,.92);box-shadow:0 2px 8px rgba(80,50,10,.22);display:flex;gap:6px;align-items:center;pointer-events:auto;cursor:pointer;will-change:transform}
 .chip i{width:9px;height:9px;border-radius:50%;background:var(--c)}
 .chip small{font-weight:700;color:var(--muted);font-size:10.5px}
+@media(max-width:600px){.room{display:none}}
 .room{pointer-events:none;cursor:default;background:rgba(58,47,38,.62);color:#fff7ea;font-size:10px;letter-spacing:.09em;text-transform:uppercase;box-shadow:none;padding:2px 8px;font-weight:700}
 .room i{width:6px;height:6px}
 .holo{background:rgba(8,60,80,.8);color:#a5f3fc;box-shadow:0 0 18px #22d3ee;border:1px solid #22d3ee;font-size:13px}
@@ -375,7 +376,7 @@ O.agents.filter(a=>a.status==='idle'&&actors[a.id]).forEach((a,k)=>{const A=acto
 
 /* ---------- camera & controls ---------- */
 const cam=new THREE.OrthographicCamera(-1,1,1,-1,.1,320);
-const E=Math.atan(1/Math.SQRT2);let yaw=Math.PI/4,yawT=yaw,zoom=1,zoomT=1;const tgt=new THREE.Vector3(13,0,9.6),tgtT=tgt.clone();let wpp=.03,W=1,H=1;
+const E=Math.atan(1/Math.SQRT2);let yaw=Math.PI/4,yawT=yaw,zoom=innerWidth<600?1.5:1,zoomT=zoom;const tgt=new THREE.Vector3(13,0,9.6),tgtT=tgt.clone();let wpp=.03,W=1,H=1;
 function resize(){W=canvas.clientWidth||innerWidth;H=canvas.clientHeight||innerHeight;renderer.setSize(W,H,false)}
 addEventListener('resize',resize);resize();
 function updCam(dt){const k=1-Math.exp(-dt*8),kt=1-Math.exp(-dt*14);yaw+=(yawT-yaw)*k;zoom+=(zoomT-zoom)*k;tgt.lerp(tgtT,kt);
@@ -392,6 +393,11 @@ canvas.addEventListener('pointermove',e=>{
    else{const c=Math.cos(yaw),s=Math.sin(yaw);tgtT.x+=-(s*dx*wpp)+(-c*dy*wpp/Math.sin(E));tgtT.z+=(c*dx*wpp)+(-s*dy*wpp/Math.sin(E));tgtT.x=Math.max(-2,Math.min(28,tgtT.x));tgtT.z=Math.max(-2,Math.min(20,tgtT.z))}}
   tip.style.opacity=0;return}
  hover(e)});
+/* two-finger pinch to zoom (phones) */
+const pts=new Map();let pinch0=0,zoom0=1;const span=()=>{const[a,b]=[...pts.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])};
+canvas.addEventListener('pointerdown',e=>{pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===2){pinch0=span();zoom0=zoomT;drag=null;moved=true}});
+canvas.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size===2&&pinch0)zoomT=Math.max(.55,Math.min(2.8,zoom0*span()/pinch0))});
+['pointerup','pointercancel'].forEach(k=>canvas.addEventListener(k,e=>{pts.delete(e.pointerId);if(pts.size<2)pinch0=0}));
 canvas.addEventListener('pointerup',e=>{canvas.classList.remove('drag');if(drag&&!moved){const p=pick(e);if(p){const pk=p.userData.pk;if(pk.t==='agent'&&document.documentElement.classList.contains('embed'))parent.postMessage({vo:'agent',id:pk.id},'*');else openPanel(pk)}}drag=null});
 canvas.addEventListener('wheel',e=>{e.preventDefault();zoomT=Math.max(.55,Math.min(2.8,zoomT*Math.exp(-e.deltaY*.0012)))},{passive:false});
 addEventListener('keydown',e=>{if(/INPUT/.test(document.activeElement.tagName))return;if(e.key==='q'||e.key==='Q')yawT+=Math.PI/2;if(e.key==='e'||e.key==='E')yawT-=Math.PI/2;if(e.key==='+'||e.key==='=')zoomT=Math.min(2.8,zoomT*1.2);if(e.key==='-')zoomT=Math.max(.55,zoomT/1.2);if(e.key==='Escape')closePanel()});

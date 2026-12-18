@@ -4,10 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Virtual Office</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Office">
+<meta name="theme-color" content="#f4f0ea">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%;margin:0}
+html,body{height:100%;margin:0;overflow:hidden;overflow:clip}
 body{font:14px/1.4 Inter,system-ui,sans-serif;background:#0d0f14;overflow:hidden;color:#16181d}
 /* shared heading: the same bar in both views */
 #top{position:absolute;left:0;right:0;top:0;height:56px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 18px;background:rgba(255,255,255,.84);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid rgba(0,0,0,.08);z-index:7}
@@ -23,6 +30,39 @@ body{font:14px/1.4 Inter,system-ui,sans-serif;background:#0d0f14;overflow:hidden
 #ws.off{transform:scale(.92);filter:blur(6px)}
 #of.off{transform:scale(1.08);filter:blur(6px)}
 /* time-of-day sky, painted over both views */
+/* phone layout: the spatial views need a wide screen, so narrow screens get a stacked view */
+#mb{display:none}
+@media(max-width:760px){
+ #ws iframe{display:none}
+ #mb{display:block;height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#f4f0ea;padding:14px 14px 110px;box-sizing:border-box}
+ #tm{display:none}
+ #ap{top:62px;bottom:84px;right:8px;width:auto;left:8px}
+}
+#mb section{background:#fff;border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:0 1px 0 rgba(0,0,0,.04),0 8px 24px -18px rgba(20,28,40,.35)}
+#mb h3{margin:0 0 10px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#8a90a0;font-weight:600;display:flex;justify-content:space-between}
+#mb h3 small{text-transform:none;letter-spacing:0;font-weight:400}
+.ar{display:flex;align-items:center;gap:12px;width:100%;padding:9px 2px;border:0;background:none;text-align:left;font:inherit;color:inherit;cursor:pointer;border-top:1px solid #f0f1f4}
+.ar:first-of-type{border-top:0}
+.mav{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:600;font-size:12px;flex:none}
+.ar span:nth-child(2){flex:1;min-width:0}
+.ar b{display:block;font-weight:600;font-size:14.5px}
+.ar small{display:block;color:#6b7080;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ar i{width:9px;height:9px;border-radius:50%;flex:none;background:#c3c8d3}
+.ar i.working{background:#3dbb7f;box-shadow:0 0 0 4px rgba(61,187,127,.18)}
+.ar i.idle{background:#e8a33d}
+.tl,.fd{list-style:none;margin:0;padding:0}
+.tl li,.fd li{padding:9px 0;border-top:1px solid #f0f1f4;font-size:14px;line-height:1.4}
+.tl li:first-child,.fd li:first-child{border-top:0}
+.tl li span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.tl li.open span{display:block}
+.tl small,.fd small{display:block;color:#8a90a0;font-size:12px;margin-top:2px}
+.tl li.late small{color:#c0392b;font-weight:600}
+.tl li.soon small{color:#b9770e;font-weight:600}
+.more{border:0;background:#f1f3f7;border-radius:10px;padding:9px;width:100%;margin-top:8px;font:500 13px Inter,sans-serif;color:#16181d;cursor:pointer}
+.bf{font-size:14px;line-height:1.5;color:#2a2e38}
+.bf h4{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#8a90a0;margin:14px 0 4px}
+.bf ul{margin:0;padding-left:18px}.bf li{margin:3px 0}.bf p{margin:6px 0}
+.bf.clip{max-height:260px;overflow:hidden;-webkit-mask-image:linear-gradient(#000 70%,transparent)}
 /* agent workflow panel */
 #ap{position:absolute;top:68px;right:12px;bottom:96px;width:360px;max-width:calc(100% - 24px);background:#fff;border-radius:18px;box-shadow:0 18px 50px rgba(0,0,0,.25),0 0 0 1px rgba(0,0,0,.06);padding:18px;display:flex;flex-direction:column;gap:12px;overflow-y:auto;z-index:6;transform:translateX(120%);transition:transform .45s cubic-bezier(.2,.9,.25,1)}
 #ap.open{transform:none}
@@ -48,16 +88,21 @@ ol.flow li.now:before{border-color:#3b5bff;background:#3b5bff;box-shadow:0 0 0 0
 #ap input{flex:1;height:40px;border-radius:10px;border:1px solid #dde1ea;padding:0 12px;font:14px Inter,sans-serif}
 #ap button.send{height:40px;padding:0 14px;border-radius:10px;border:0;background:#16181d;color:#fff;cursor:pointer;font:500 14px Inter,sans-serif}
 #apr{color:#4a4f5a;font-size:13px;min-height:18px}
+#thr{display:grid;gap:6px}
+.msg{padding:9px 12px;border-radius:12px;font-size:13.5px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;max-width:88%}
+.msg.me{justify-self:end;background:#16181d;color:#fff;border-bottom-right-radius:4px}
+.msg.them{justify-self:start;background:#f1f3f7;color:#16181d;border-bottom-left-radius:4px}
+.msg.wait{justify-self:start;color:#8a90a0;font-style:italic;padding:2px 4px}
 .dock{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:6px;border-radius:999px;background:rgba(255,255,255,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 10px 30px rgba(0,0,0,.25),0 0 0 1px rgba(0,0,0,.06);z-index:5;flex-wrap:wrap;justify-content:center;max-width:calc(100% - 24px)}
 .seg{display:flex;background:#eceef2;border-radius:999px;padding:3px}
-.seg button{font:500 14px Inter,sans-serif;border:0;cursor:pointer;border-radius:999px;height:38px;padding:0 16px;background:transparent;color:#4a4f5a;display:flex;align-items:center;gap:7px}
+.seg button{font:500 14px Inter,sans-serif;border:0;cursor:pointer;border-radius:999px;height:38px;padding:0 16px;background:transparent;color:#4a4f5a;display:flex;align-items:center;gap:7px;white-space:nowrap}
 .seg button[aria-pressed=true]{background:#16181d;color:#fff;box-shadow:0 2px 6px rgba(0,0,0,.2)}
 .seg button:hover{color:#16181d}
 .seg button[aria-pressed=true]:hover{color:#fff}
 button:focus-visible{outline:2px solid #3b5bff;outline-offset:2px}
 .live{display:flex;align-items:center;gap:6px;padding:0 10px 0 6px;font-size:13px;color:#4a4f5a;white-space:nowrap;width:270px}
 #live{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media(max-width:700px){.live,#mood{display:none}}
+@media(max-width:760px){.live,#mood{display:none}.seg button{padding:0 13px;font-size:13.5px}}
 .dot{width:8px;height:8px;border-radius:50%;background:#22b8c7;box-shadow:0 0 0 0 rgba(34,184,199,.6);animation:p 2s infinite}
 @keyframes p{70%{box-shadow:0 0 0 8px rgba(34,184,199,0)}100%{box-shadow:0 0 0 0 rgba(34,184,199,0)}}
 .toast{position:absolute;left:50%;top:70px;transform:translate(-50%,-10px);opacity:0;background:#16181d;color:#fff;padding:9px 16px;border-radius:999px;font-size:13px;z-index:8;transition:.35s;pointer-events:none;white-space:nowrap}
@@ -74,7 +119,7 @@ svg{flex:none}
   <div><span id="tm"></span><span id="fresh"></span></div>
   <div id="mood"></div>
 </header>
-<div class="view" id="ws"><iframe src="workspace.html?embed=1" title="Workspace view"></iframe></div>
+<div class="view" id="ws"><iframe src="workspace.html?embed=1" title="Workspace view"></iframe><div id="mb"></div></div>
 <div class="view off" id="of"><iframe id="ofr" src="office.html?embed=1" title="Office view (isometric)"></iframe></div>
 <aside id="ap" aria-label="Agent workflow"></aside>
 <div class="toast" id="toast"></div>
@@ -142,7 +187,7 @@ function renderAgent(){const a=A[cur],col=a.color,tk=tasksFor(cur),dl=OFFICE.del
  <span class="st"><i style="background:#b8bdc8"></i>${label}</span>
  <div class="lbl">Planned role</div><div>${esc(a.role)}</div>
  <div class="lbl">Open tasks in its area</div><ul>${tk.length?tk.map(t=>`<li>${esc(t.t)} <span style="color:#8a90a0">· ${esc(t.due)}</span></li>`).join(''):'<li>None</li>'}</ul>
- <div class="note">Until this agent is built, the Chief of Staff handles its area. Ask in Claude to build it.</div>`;return}
+ <div class="note">Until this agent is built, the Chief of Staff handles its area. Ask in Claude to build it.</div>${msgHTML()}`;startThread();return}
  $("ap").innerHTML=`<div class="ph"><span class="av" style="background:${col}">${esc(a.short)}</span><div><h2>${esc(a.name)}</h2><p>${esc(a.room)}</p></div><button class="x" id="apx" aria-label="Close">&times;</button></div>
  <span class="st"><i style="background:${col}"></i>${label}</span>
  <div class="lbl">${a.status==='working'?'Doing now':'Status'}</div><div>${esc(a.activity)}</div>
@@ -150,13 +195,63 @@ function renderAgent(){const a=A[cur],col=a.color,tk=tasksFor(cur),dl=OFFICE.del
  <div class="lbl">Tasks</div><ul>${tk.length?tk.map(t=>`<li>${esc(t.t)} <span style="color:#8a90a0">· ${esc(t.due)}</span></li>`).join(''):'<li>Nothing assigned right now</li>'}</ul>
  <div class="lbl">Deliverables</div><ul>${dl.length?dl.map(d=>`<li>${esc(d.title)}</li>`).join(''):'<li>No deliverables yet</li>'}</ul>
  <div class="lbl">Recent work</div><ul>${a.recent.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>
- <div class="note">Messaging agents from the dashboard isn't connected yet. For now, ask in Claude.</div>`}
+ ${msgHTML()}`;startThread()}
 function openAgent(id){if(!A[id])return;cur=id;renderAgent();$("ap").classList.add("open")}
-function closeAgent(){cur=null;$("ap").classList.remove("open")}
+function closeAgent(){cur=null;clearInterval(tTimer);$("ap").classList.remove("open")}
+
+/* messages to agents. Works on the online dashboard only: OFFICE.inbox (private GitHub repo + token)
+   arrives inside the encrypted data. Each message is an issue "[agent] ..."; this PC answers it
+   (scripts/inbox.py, every 5 min) with comments marked MARK, then closes it. */
+const IB=OFFICE.inbox,MARK='<!-- office -->';let tTimer=null,stick=false;
+function gh(path,opt={}){return fetch('https://api.github.com/repos/'+IB.repo+path,{...opt,cache:'no-store',
+ headers:{Authorization:'Bearer '+IB.token,Accept:'application/vnd.github+json'}}).then(r=>{if(!r.ok)throw new Error('GitHub '+r.status);return r.json()})}
+function msgHTML(){const a=A[cur];
+ if(!IB)return '<div class="lbl">Messages</div><div class="note">Messaging works on the online dashboard: alexdemir.com/office/</div>';
+ return `<div class="lbl">Messages</div><div id="thr"><div class="msg wait">Loading…</div></div>
+ <form id="mf"><input id="mi" autocomplete="off" placeholder="Message ${esc(a.name)}…" aria-label="Message ${esc(a.name)}"><button class="send">Send</button></form><div id="apr"></div>`}
+async function loadThread(){const id=cur;if(!IB||!id)return;
+ try{const all=await gh('/issues?state=all&per_page=40&sort=created&direction=desc');
+  const mine=all.filter(i=>!i.pull_request&&i.title.startsWith('['+id+']')).slice(0,6).reverse();
+  const t=await Promise.all(mine.map(async i=>({i,c:i.comments?await gh('/issues/'+i.number+'/comments?per_page=50'):[]})));
+  if(cur!==id||!$("thr"))return;
+  $("thr").innerHTML=t.length?t.map(({i,c})=>{const o=c.filter(x=>x.body.startsWith(MARK)).map(x=>x.body.slice(MARK.length));
+   const reply=i.state==='closed'&&o.length?`<div class="msg them">${esc(o[o.length-1])}</div>`
+    :`<div class="msg wait">${o.length?'Working on it…':'Waiting for the office to pick it up (every 5 min, while the PC is on)'}</div>`;
+   return `<div class="msg me">${esc(i.body||i.title)}</div>`+reply}).join(''):'<div class="msg wait">No messages yet. Ask anything.</div>';
+  if(stick){$("ap").scrollTop=$("ap").scrollHeight;stick=false}
+ }catch(e){if($("thr"))$("thr").innerHTML=`<div class="msg wait">Couldn't load messages (${esc(e.message)})</div>`}}
+function startThread(){clearInterval(tTimer);if(!IB)return;loadThread();tTimer=setInterval(loadThread,20000)}
+$("ap").addEventListener("submit",async e=>{if(e.target.id!=="mf")return;e.preventDefault();
+ const t=$("mi").value.trim();if(!t||!cur)return;$("mi").disabled=true;$("apr").textContent="Sending…";
+ try{await gh('/issues',{method:'POST',body:JSON.stringify({title:'['+cur+'] '+t.replace(/\s+/g,' ').slice(0,70),body:t})});
+  stick=true;$("mi").value="";$("apr").textContent="Sent. The office checks every 5 minutes.";toast("Message sent");loadThread()}
+ catch(err){$("apr").textContent="Not sent: "+err.message}
+ finally{$("mi").disabled=false;$("mi").focus()}});
 $("ap").addEventListener("click",e=>{if(e.target.closest("#apx"))closeAgent()});
 /* agent clicks inside either view arrive here */
 addEventListener("message",e=>{if(e.data&&e.data.vo==='agent')openAgent(e.data.id)});
 addEventListener("keydown",e=>{if(e.key==='Escape')closeAgent()});
+
+/* phone view */
+function mdBrief(s){return esc(s).split('\n').map(l=>{const b=x=>x.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(^|\s)_(.+?)_(?=\s|$)/g,'$1<i>$2</i>');
+ if(/^# /.test(l))return '';if(/^#{2,} /.test(l))return '<h4>'+b(l.replace(/^#+ /,''))+'</h4>';
+ if(/^\s*[-*] /.test(l))return '<li>'+b(l.replace(/^\s*[-*] /,''))+'</li>';return l.trim()?'<p>'+b(l)+'</p>':''}).join('').replace(/(<li>[\s\S]*?<\/li>)+/g,m=>'<ul>'+m+'</ul>')}
+function renderMobile(){const mb=$("mb");
+ const d=new Date(),iso=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+ const today=iso(d),soon=iso(new Date(d.getTime()+3*864e5));
+ const tk=[...OFFICE.tasks].sort((a,b)=>(a.dueISO||'9999')<(b.dueISO||'9999')?-1:1);
+ const B=OFFICE.brief;
+ const label={working:'Working',idle:'Idle',meeting:'In meeting',offline:'Not built yet'};
+ mb.innerHTML=
+ `<section><h3>Agents <small>tap to open or message</small></h3>${OFFICE.agents.map(a=>`<button class="ar" data-id="${a.id}"><span class="mav" style="background:${a.status==='offline'?'#b8bdc8':a.color}">${esc(a.short)}</span><span><b>${esc(a.name)}</b><small>${esc(a.status==='offline'?'Not built yet: Chief of Staff covers it':a.activity)}</small></span><i class="${a.status}" title="${label[a.status]||''}"></i></button>`).join('')}</section>`+
+ (B?`<section><h3>${esc(B.title)}</h3><div class="bf clip" id="bf">${mdBrief(B.text)}</div><button class="more" id="bfm">Read the whole brief</button></section>`:'')+
+ `<section><h3>Tasks <small>${tk.length} open</small></h3><ul class="tl">${tk.map((t,i)=>`<li class="${t.dueISO&&t.dueISO<today?'late':t.dueISO&&t.dueISO<=soon?'soon':''}"${i>7?' hidden':''}><span>${esc(t.t)}</span><small>${t.dueISO&&t.dueISO<today?'Overdue · ':''}${esc(t.due==='—'?'No date':'Due '+t.due)}${t.owner?' · '+esc(t.owner):''}</small></li>`).join('')}</ul>${tk.length>8?'<button class="more" id="tkm">Show all '+tk.length+'</button>':''}</section>`+
+ `<section><h3>Recent activity</h3><ul class="fd">${(OFFICE.feed||[]).slice(0,8).map(f=>`<li>${esc(f.text)}<small>${esc(f.time)} · ${esc((A[f.who]||{}).name||'Office')}</small></li>`).join('')}</ul></section>`;
+ mb.onclick=e=>{const b=e.target.closest('.ar');if(b)return openAgent(b.dataset.id);
+  if(e.target.id==='bfm'){$("bf").classList.toggle('clip');e.target.textContent=$("bf").classList.contains('clip')?'Read the whole brief':'Show less';return}
+  if(e.target.id==='tkm'){mb.querySelectorAll('.tl li[hidden]').forEach(l=>l.hidden=false);e.target.remove();return}
+  const li=e.target.closest('.tl li');if(li)li.classList.toggle('open')}}
+renderMobile();
 
 /* live line in the dock */
 const feed=((OFFICE.feed)||[]).slice(0,6);let i=0;
