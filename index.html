@@ -213,12 +213,19 @@ function msgHTML(){const a=A[cur];
  if(!IB)return '<div class="lbl">Messages</div><div class="note">Messaging works on the online dashboard: alexdemir.com/office/</div>';
  return `<div class="lbl">Messages</div><div id="thr"><div class="msg wait">Loading…</div></div>
  <form id="mf"><input id="mi" autocomplete="off" placeholder="Message ${esc(a.name)}…" aria-label="Message ${esc(a.name)}"><button class="send">Send</button></form><div id="apr"></div>`}
-const done={};  /* comments of answered messages: they don't change, so fetch them once */
+const done={},sent={},LST={};  /* done: comments of answered messages (fixed, fetched once). sent: messages sent from
+   this page, kept so they show at once (GitHub's list takes ~9 s to include a new message) */
 async function loadThread(){const id=cur;if(!IB||!id)return false;let busy=false;
- try{const all=await gh('/issues?state=all&per_page=40&sort=created&direction=desc');
-  const mine=all.filter(i=>!i.pull_request&&i.title.startsWith('['+id+']')).slice(0,6).reverse();
+ try{/* the full list only every 15 s; in between, just the open messages (stays well inside GitHub's hourly limit) */
+  if(!LST.t||Date.now()-LST.t>15000||LST.id!==id){LST.all=await gh('/issues?state=all&per_page=40&sort=created&direction=desc');LST.t=Date.now();LST.id=id}
+  const all=LST.all;
+  let mine=all.filter(i=>!i.pull_request&&i.title.startsWith('['+id+']'));
+  (sent[id]||[]).forEach(s=>{if(!mine.some(i=>i.number===s.number))mine.push(s)});
+  mine.sort((a,b)=>b.number-a.number);mine=mine.slice(0,6);
+  /* the list is also slow to show a message as answered: read open ones directly */
+  mine=(await Promise.all(mine.map(i=>i.state==='open'?gh('/issues/'+i.number).catch(()=>i):i))).reverse();
   const t=await Promise.all(mine.map(async i=>{const k=i.number+':'+i.updated_at;
-   const c=done[k]||(i.comments?await gh('/issues/'+i.number+'/comments?per_page=50'):[]);
+   const c=done[k]||(i.comments||i.state==='open'?await gh('/issues/'+i.number+'/comments?per_page=50'):[]);
    if(i.state==='closed')done[k]=c;return {i,c}}));
   if(cur!==id||!$("thr"))return false;
   $("thr").innerHTML=t.length?t.map(({i,c})=>{const o=c.filter(x=>x.body.startsWith(MARK)).map(x=>x.body.slice(MARK.length));
@@ -230,12 +237,13 @@ async function loadThread(){const id=cur;if(!IB||!id)return false;let busy=false
   if(stick||busy)$("ap").scrollTop=$("ap").scrollHeight;stick=false;
  }catch(e){if($("thr"))$("thr").innerHTML=`<div class="msg wait">Couldn't load messages (${esc(e.message)})</div>`}
  return busy}
-/* refresh every 2.5 s while an answer is being written, every 20 s otherwise */
+/* refresh every 1.5 s while an answer is being written, every 20 s otherwise */
 function startThread(){clearTimeout(tTimer);if(!IB)return;const id=cur;
- (async function tick(){const busy=await loadThread();if(cur===id)tTimer=setTimeout(tick,busy?2500:20000)})()}
+ (async function tick(){const busy=await loadThread();if(cur===id)tTimer=setTimeout(tick,busy?1500:20000)})()}
 $("ap").addEventListener("submit",async e=>{if(e.target.id!=="mf")return;e.preventDefault();
  const t=$("mi").value.trim();if(!t||!cur)return;$("mi").disabled=true;$("apr").textContent="Sending…";
- try{await gh('/issues',{method:'POST',body:JSON.stringify({title:'['+cur+'] '+t.replace(/\s+/g,' ').slice(0,70),body:t})});
+ try{const iss=await gh('/issues',{method:'POST',body:JSON.stringify({title:'['+cur+'] '+t.replace(/\s+/g,' ').slice(0,70),body:t})});
+  (sent[cur]=sent[cur]||[]).push(iss);
   stick=true;$("mi").value="";$("apr").textContent="";toast("Message sent");startThread()}
  catch(err){$("apr").textContent="Not sent: "+err.message}
  finally{$("mi").disabled=false;$("mi").focus()}});
